@@ -1,17 +1,18 @@
+"""Claude Code Token Monitor: parses ~/.claude/projects/**/*.jsonl and serves
+a Flask dashboard of daily token usage, model breakdown, and estimated cost."""
 import os
 import json
 import glob
-import sqlite3
 from datetime import datetime, date, timedelta, timezone
 from collections import defaultdict
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template
 
 app = Flask(__name__)
 
-CLAUDE_DIR = os.path.expanduser('~/.claude/projects')
-JOBS_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jobs.db')
+CLAUDE_DIR = os.path.expanduser(os.environ.get('CLAUDE_PROJECTS_DIR', '~/.claude/projects'))
 
-# API pricing per 1M tokens (for cost estimation)
+# Public Anthropic API pricing per 1M tokens (for cost estimation only).
+# Max-plan users will pay $0 in practice — this represents equivalent retail value.
 PRICING = {
     'claude-opus-4':          {'input': 15.0,  'output': 75.0,  'cache_read': 1.5,   'cache_creation': 18.75},
     'claude-opus-4-5':        {'input': 15.0,  'output': 75.0,  'cache_read': 1.5,   'cache_creation': 18.75},
@@ -146,7 +147,6 @@ def stats():
 
     today_d = daily.get(today_str, {})
 
-    # Last 30 days chart data (fill missing dates with zeros)
     chart_days = []
     d = date.today() - timedelta(days=29)
     while d <= date.today():
@@ -210,59 +210,7 @@ def stats():
     })
 
 
-@app.route('/jobs')
-def jobs_page():
-    return render_template('jobs.html')
-
-
-@app.route('/api/jobs')
-def jobs_api():
-    if not os.path.exists(JOBS_DB):
-        return jsonify({'total': 0, 'messages': []})
-
-    q = (request.args.get('q') or '').strip()
-    try:
-        limit = int(request.args.get('limit', 50))
-    except (TypeError, ValueError):
-        limit = 50
-    try:
-        offset = int(request.args.get('offset', 0))
-    except (TypeError, ValueError):
-        offset = 0
-    limit = max(1, min(limit, 200))
-    offset = max(0, offset)
-
-    conn = sqlite3.connect(JOBS_DB)
-    conn.row_factory = sqlite3.Row
-
-    where = ''
-    params = []
-    if q:
-        where = "WHERE text LIKE ?"
-        params.append(f'%{q}%')
-
-    total = conn.execute(f"SELECT COUNT(*) FROM messages {where}", params).fetchone()[0]
-    rows = conn.execute(
-        f"SELECT id, channel, posted_at, text, views, link FROM messages {where} ORDER BY id DESC LIMIT ? OFFSET ?",
-        params + [limit, offset],
-    ).fetchall()
-
-    latest = conn.execute("SELECT MAX(scraped_at) FROM messages").fetchone()[0]
-    earliest_post = conn.execute("SELECT MIN(posted_at) FROM messages").fetchone()[0]
-    latest_post = conn.execute("SELECT MAX(posted_at) FROM messages").fetchone()[0]
-
-    conn.close()
-    return jsonify({
-        'total': total,
-        'messages': [dict(r) for r in rows],
-        'meta': {
-            'last_scraped': latest,
-            'earliest_post': earliest_post,
-            'latest_post': latest_post,
-        },
-    })
-
-
 if __name__ == '__main__':
-    print('Claude Code Token Monitor running at http://0.0.0.0:7900')
-    app.run(host='0.0.0.0', port=7900, debug=False)
+    port = int(os.environ.get('PORT', 7900))
+    print(f'Claude Code Token Monitor running at http://0.0.0.0:{port}')
+    app.run(host='0.0.0.0', port=port, debug=False)
