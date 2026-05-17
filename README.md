@@ -77,12 +77,21 @@ Then `sudo certbot --nginx -d your-domain.tld`.
 The `/jobs` route is an experiment: it uses Telegram's public web preview (`t.me/s/<channel_name>`) to scrape job postings from a channel without needing the Bot API or a logged-in account. To enable it:
 
 ```bash
+# Optional env vars
+export TG_CHANNEL="Remote_job_foya"
+export JOBS_DB_PATH="$PWD/jobs.db"
+
 # One-shot scrape (also creates jobs.db)
 python3 scraper.py
 
 # Hourly cron for incremental updates
-crontab -l | { cat; echo "0 * * * * /usr/bin/python3 $PWD/scraper.py >> $PWD/logs/scraper.log 2>&1"; } | crontab -
+crontab -l | { cat; echo "0 * * * * TG_CHANNEL=Remote_job_foya JOBS_DB_PATH=$PWD/jobs.db /usr/bin/python3 $PWD/scraper.py >> $PWD/logs/scraper.log 2>&1"; } | crontab -
 ```
+
+Environment variables:
+- `TG_CHANNEL`: Telegram channel name (without `@`), default `Remote_job_foya`
+- `JOBS_DB_PATH`: SQLite path for scraped messages, default `<repo>/jobs.db`
+- `SCRAPER_UA`: custom User-Agent string (optional)
 
 The scraper uses `INSERT OR IGNORE` on the message ID, so re-running just appends new posts.
 

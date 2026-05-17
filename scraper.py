@@ -8,10 +8,10 @@ from html import unescape
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-CHANNEL = 'Remote_job_foya'
+CHANNEL = os.getenv('TG_CHANNEL', 'Remote_job_foya')
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, 'jobs.db')
-UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'
+DB_PATH = os.getenv('JOBS_DB_PATH', os.path.join(BASE_DIR, 'jobs.db'))
+UA = os.getenv('SCRAPER_UA', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36')
 
 
 def init_db():
