@@ -221,8 +221,16 @@ def jobs_api():
         return jsonify({'total': 0, 'messages': []})
 
     q = (request.args.get('q') or '').strip()
-    limit = min(int(request.args.get('limit', 50)), 200)
-    offset = int(request.args.get('offset', 0))
+    try:
+        limit = int(request.args.get('limit', 50))
+    except (TypeError, ValueError):
+        limit = 50
+    try:
+        offset = int(request.args.get('offset', 0))
+    except (TypeError, ValueError):
+        offset = 0
+    limit = max(1, min(limit, 200))
+    offset = max(0, offset)
 
     conn = sqlite3.connect(JOBS_DB)
     conn.row_factory = sqlite3.Row

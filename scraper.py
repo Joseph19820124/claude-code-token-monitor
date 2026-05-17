@@ -1,4 +1,5 @@
 """Telegram public channel scraper using t.me/s/ web preview."""
+import os
 import re
 import sqlite3
 import time
@@ -8,7 +9,8 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 CHANNEL = 'Remote_job_foya'
-DB_PATH = '/home/joseph_siyi/claude-token-monitor/jobs.db'
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, 'jobs.db')
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'
 
 
@@ -87,11 +89,11 @@ def save(conn, messages):
     new = 0
     for m in messages:
         try:
-            conn.execute(
+            cur = conn.execute(
                 "INSERT OR IGNORE INTO messages (id, channel, posted_at, text, html, views, link) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (m['id'], m['channel'], m['posted_at'], m['text'], m['html'], m['views'], m['link']),
             )
-            if conn.total_changes:
+            if cur.rowcount == 1:
                 new += 1
         except sqlite3.IntegrityError:
             pass
@@ -128,9 +130,7 @@ def scrape_all():
             break
         seen_ids.update(page_ids)
 
-        before_changes = conn.total_changes
-        save(conn, msgs)
-        new_this_page = conn.total_changes - before_changes
+        new_this_page = save(conn, msgs)
         total_new += new_this_page
         pages += 1
 
