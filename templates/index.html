@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude Code Token Monitor</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #222535;
+      --border: #2d3149;
+      --text: #e8eaf6;
+      --text2: #8b90b8;
+      --accent: #7c6af5;
+      --accent2: #56cfaa;
+      --accent3: #f5a623;
+      --accent4: #f06292;
+      --red: #ff6b6b;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    header h1 .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent2);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .meta {
+      font-size: 12px;
+      color: var(--text2);
+    }
+
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px 32px;
+    }
+
+    /* Summary Cards */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+    }
+
+    .card-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text2);
+      margin-bottom: 10px;
+    }
+
+    .card-value {
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text2);
+    }
+
+    .card-value.purple { color: var(--accent); }
+    .card-value.green  { color: var(--accent2); }
+    .card-value.orange { color: var(--accent3); }
+    .card-value.pink   { color: var(--accent4); }
+
+    /* Charts row */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text2);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 18px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 240px;
+    }
+
+    /* Token breakdown for today */
+    .today-breakdown {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .mini-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+
+    .mini-label {
+      font-size: 11px;
+      color: var(--text2);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .mini-value {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    /* Model table */
+    .model-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .model-table th {
+      text-align: left;
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .model-table th:not(:first-child) { text-align: right; }
+
+    .model-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .model-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .model-table tr:last-child td { border-bottom: none; }
+
+    .model-table tr:hover td { background: var(--surface2); }
+
+    .model-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surface2);
+      color: var(--accent);
+    }
+
+    .bar-bg {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin-top: 4px;
+    }
+
+    .bar-fill {
+      height: 4px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    /* Loading */
+    #loading {
+      text-align: center;
+      padding: 80px;
+      color: var(--text2);
+      font-size: 14px;
+    }
+
+    #app { display: none; }
+
+    .refresh-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .refresh-btn:hover { background: var(--border); }
+
+    @media (max-width: 900px) {
+      .cards { grid-template-columns: repeat(2, 1fr); }
+      .charts-row { grid-template-columns: 1fr; }
+      .today-breakdown { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>
+    <span class="dot"></span>
+    Claude Code Token Monitor
+  </h1>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div style="display:flex;gap:4px">
+      <a href="/" style="padding:6px 14px;border-radius:6px;font-size:13px;background:var(--accent);color:white;text-decoration:none">Tokens</a>
+      <a href="/jobs" style="padding:6px 14px;border-radius:6px;font-size:13px;color:var(--text2);text-decoration:none;background:var(--surface2)">Jobs</a>
+    </div>
+    <span class="meta" id="last-updated">加载中…</span>
+    <button class="refresh-btn" onclick="load()">刷新</button>
+  </div>
+</header>
+
+<main>
+  <div id="loading">正在解析本地数据…</div>
+
+  <div id="app">
+    <!-- Summary cards -->
+    <div class="cards">
+      <div class="card">
+        <div class="card-label">今日 Token</div>
+        <div class="card-value purple" id="today-tokens">—</div>
+        <div class="card-sub" id="today-msgs">— 条消息</div>
+      </div>
+      <div class="card">
+        <div class="card-label">7 天 Token</div>
+        <div class="card-value green" id="7d-tokens">—</div>
+        <div class="card-sub" id="7d-msgs">— 条消息</div>
+      </div>
+      <div class="card">
+        <div class="card-label">30 天 Token</div>
+        <div class="card-value orange" id="30d-tokens">—</div>
+        <div class="card-sub" id="30d-msgs">— 条消息</div>
+      </div>
+      <div class="card">
+        <div class="card-label">累计 Session</div>
+        <div class="card-value pink" id="all-sessions">—</div>
+        <div class="card-sub" id="all-msgs">— 条消息总计</div>
+      </div>
+    </div>
+
+    <!-- Today breakdown -->
+    <div class="today-breakdown">
+      <div class="mini-card">
+        <div class="mini-label"><span class="mini-dot" style="background:#7c6af5"></span>输入 Tokens</div>
+        <div class="mini-value" id="today-input">—</div>
+      </div>
+      <div class="mini-card">
+        <div class="mini-label"><span class="mini-dot" style="background:#56cfaa"></span>输出 Tokens</div>
+        <div class="mini-value" id="today-output">—</div>
+      </div>
+      <div class="mini-card">
+        <div class="mini-label"><span class="mini-dot" style="background:#f5a623"></span>缓存读取</div>
+        <div class="mini-value" id="today-cache-read">—</div>
+      </div>
+      <div class="mini-card">
+        <div class="mini-label"><span class="mini-dot" style="background:#f06292"></span>缓存创建</div>
+        <div class="mini-value" id="today-cache-create">—</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-row">
+      <div class="panel">
+        <div class="panel-title">近 30 天 Token 用量</div>
+        <div class="chart-wrap">
+          <canvas id="daily-chart"></canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">模型分布</div>
+        <div class="chart-wrap">
+          <canvas id="model-chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Model table -->
+    <div class="panel">
+      <div class="panel-title">模型详情（累计）</div>
+      <table class="model-table">
+        <thead>
+          <tr>
+            <th>模型</th>
+            <th>总 Token</th>
+            <th>输入</th>
+            <th>输出</th>
+            <th>缓存读取</th>
+            <th>缓存创建</th>
+            <th>消息数</th>
+            <th>估算费用 (USD)</th>
+          </tr>
+        </thead>
+        <tbody id="model-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script>
+let dailyChart, modelChart;
+
+function fmt(n) {
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+  return n.toLocaleString();
+}
+
+function fmtFull(n) {
+  return n.toLocaleString();
+}
+
+const COLORS = ['#7c6af5','#56cfaa','#f5a623','#f06292','#4fc3f7','#aed581','#ff8a65'];
+
+async function load() {
+  try {
+    const res = await fetch('/api/stats');
+    const data = await res.json();
+    render(data);
+  } catch (e) {
+    document.getElementById('loading').textContent = '加载失败: ' + e.message;
+  }
+}
+
+function render(data) {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+
+  // Cards
+  document.getElementById('today-tokens').textContent = fmt(data.today.total_tokens);
+  document.getElementById('today-msgs').textContent = `${data.today.messages.toLocaleString()} 条消息 · $${data.today.cost_usd.toFixed(4)}`;
+  document.getElementById('7d-tokens').textContent = fmt(data.seven_day.total_tokens);
+  document.getElementById('7d-msgs').textContent = `${data.seven_day.messages.toLocaleString()} 条消息 · $${data.seven_day.cost_usd.toFixed(4)}`;
+  document.getElementById('30d-tokens').textContent = fmt(data.thirty_day.total_tokens);
+  document.getElementById('30d-msgs').textContent = `${data.thirty_day.messages.toLocaleString()} 条消息 · $${data.thirty_day.cost_usd.toFixed(4)}`;
+  document.getElementById('all-sessions').textContent = data.all_time.sessions.toLocaleString();
+  document.getElementById('all-msgs').textContent = `${data.all_time.messages.toLocaleString()} 条消息总计`;
+
+  // Today breakdown
+  document.getElementById('today-input').textContent = fmt(data.today.input_tokens);
+  document.getElementById('today-output').textContent = fmt(data.today.output_tokens);
+  document.getElementById('today-cache-read').textContent = fmt(data.today.cache_read_tokens);
+  document.getElementById('today-cache-create').textContent = fmt(data.today.cache_creation_tokens);
+
+  // Last updated
+  const dt = new Date(data.last_updated);
+  document.getElementById('last-updated').textContent = '更新于 ' + dt.toLocaleTimeString('zh-CN');
+
+  renderDailyChart(data.daily_chart);
+  renderModelChart(data.models);
+  renderModelTable(data.models);
+}
+
+function renderDailyChart(days) {
+  const labels = days.map(d => d.date.slice(5));
+  const inputData = days.map(d => d.input_tokens);
+  const outputData = days.map(d => d.output_tokens);
+  const cacheReadData = days.map(d => d.cache_read_tokens);
+  const cacheCreateData = days.map(d => d.cache_creation_tokens);
+
+  if (dailyChart) dailyChart.destroy();
+
+  dailyChart = new Chart(document.getElementById('daily-chart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: '输入', data: inputData, backgroundColor: '#7c6af5cc', stack: 'a' },
+        { label: '输出', data: outputData, backgroundColor: '#56cfaacc', stack: 'a' },
+        { label: '缓存读取', data: cacheReadData, backgroundColor: '#f5a623cc', stack: 'a' },
+        { label: '缓存创建', data: cacheCreateData, backgroundColor: '#f06292cc', stack: 'a' },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          labels: { color: '#8b90b8', font: { size: 11 }, boxWidth: 10 }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.raw)}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          stacked: true,
+          ticks: { color: '#8b90b8', font: { size: 10 }, maxRotation: 45 },
+          grid: { color: '#2d314930' }
+        },
+        y: {
+          stacked: true,
+          ticks: {
+            color: '#8b90b8', font: { size: 10 },
+            callback: v => fmt(v)
+          },
+          grid: { color: '#2d314960' }
+        }
+      }
+    }
+  });
+}
+
+function renderModelChart(models) {
+  if (!models.length) return;
+  if (modelChart) modelChart.destroy();
+
+  const labels = models.map(m => m.model.replace('claude-', ''));
+  const values = models.map(m => m.total_tokens);
+
+  modelChart = new Chart(document.getElementById('model-chart'), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: COLORS,
+        borderColor: '#1a1d27',
+        borderWidth: 2,
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '62%',
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: {
+            color: '#8b90b8',
+            font: { size: 10 },
+            boxWidth: 10,
+            padding: 10,
+          }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${fmt(ctx.raw)}`
+          }
+        }
+      }
+    }
+  });
+}
+
+function renderModelTable(models) {
+  const maxTokens = models[0]?.total_tokens || 1;
+  const tbody = document.getElementById('model-tbody');
+  tbody.innerHTML = models.map((m, i) => {
+    const pct = (m.total_tokens / maxTokens * 100).toFixed(1);
+    const color = COLORS[i % COLORS.length];
+    return `<tr>
+      <td>
+        <span class="model-badge">${m.model}</span>
+        <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div>
+      </td>
+      <td>${fmt(m.total_tokens)}</td>
+      <td>${fmt(m.input_tokens)}</td>
+      <td>${fmt(m.output_tokens)}</td>
+      <td>${fmt(m.cache_read_tokens)}</td>
+      <td>${fmt(m.cache_creation_tokens)}</td>
+      <td>${m.messages.toLocaleString()}</td>
+      <td>$${m.cost_usd.toFixed(4)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Auto-refresh every 60 seconds
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

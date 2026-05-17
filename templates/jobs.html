@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>远程工作 - Telegram 频道 Remote_job_foya</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #222535;
+      --border: #2d3149;
+      --text: #e8eaf6;
+      --text2: #8b90b8;
+      --accent: #7c6af5;
+      --accent2: #56cfaa;
+      --accent3: #f5a623;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    header h1 .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent2);
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .nav-tabs a {
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text2);
+      text-decoration: none;
+      transition: all 0.15s;
+    }
+
+    .nav-tabs a:hover { background: var(--surface2); color: var(--text); }
+    .nav-tabs a.active { background: var(--accent); color: white; }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 32px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 300px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      transition: border 0.15s;
+    }
+
+    .search-input:focus { border-color: var(--accent); }
+
+    .meta-info {
+      font-size: 12px;
+      color: var(--text2);
+    }
+
+    .stats-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 20px;
+      margin-bottom: 16px;
+      display: flex;
+      gap: 32px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .stats-bar .stat strong {
+      color: var(--accent);
+      font-size: 16px;
+      margin-right: 6px;
+    }
+
+    .stats-bar .stat span {
+      color: var(--text2);
+    }
+
+    .job-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .job-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+      transition: border 0.15s;
+    }
+
+    .job-card:hover { border-color: var(--accent); }
+
+    .job-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text2);
+      margin-bottom: 8px;
+    }
+
+    .job-id {
+      background: var(--surface2);
+      padding: 2px 8px;
+      border-radius: 4px;
+      color: var(--accent);
+      font-family: monospace;
+      font-weight: 600;
+    }
+
+    .job-date { color: var(--accent2); }
+
+    .job-views { margin-left: auto; }
+
+    .job-text {
+      font-size: 14px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      color: var(--text);
+    }
+
+    .job-text mark {
+      background: var(--accent3);
+      color: #000;
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+
+    .job-link {
+      display: inline-block;
+      margin-top: 10px;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 12px;
+    }
+
+    .job-link:hover { text-decoration: underline; }
+
+    .pagination {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 24px;
+    }
+
+    .pagination button {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .pagination button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .pagination button:not(:disabled):hover {
+      background: var(--border);
+    }
+
+    .loading, .empty {
+      text-align: center;
+      padding: 60px;
+      color: var(--text2);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>
+    <span class="dot"></span>
+    远程工作信息
+  </h1>
+  <div class="nav-tabs">
+    <a href="/">Tokens</a>
+    <a href="/jobs" class="active">Jobs</a>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <input type="text" id="search" class="search-input" placeholder="搜索关键词（如：远程, AI, Java, 前端, Python...）">
+    <span class="meta-info" id="meta">加载中…</span>
+  </div>
+
+  <div class="stats-bar" id="stats-bar"></div>
+
+  <div id="loading" class="loading">加载中…</div>
+  <div id="empty" class="empty" style="display:none">未找到匹配的工作信息</div>
+  <div class="job-list" id="job-list"></div>
+
+  <div class="pagination">
+    <button id="prev-btn" onclick="changePage(-1)">上一页</button>
+    <span id="page-info" style="padding:8px 12px;color:var(--text2);font-size:13px"></span>
+    <button id="next-btn" onclick="changePage(1)">下一页</button>
+  </div>
+</main>
+
+<script>
+const PAGE_SIZE = 30;
+let currentPage = 0;
+let total = 0;
+let currentQuery = '';
+let searchTimer;
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleString('zh-CN', { hour12: false });
+}
+
+function highlight(text, query) {
+  if (!query) return escapeHtml(text);
+  const escaped = escapeHtml(text);
+  const re = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  return escaped.replace(re, m => `<mark>${m}</mark>`);
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+}
+
+async function load() {
+  const list = document.getElementById('job-list');
+  const loading = document.getElementById('loading');
+  const empty = document.getElementById('empty');
+
+  loading.style.display = 'block';
+  empty.style.display = 'none';
+  list.innerHTML = '';
+
+  try {
+    const params = new URLSearchParams({
+      limit: PAGE_SIZE,
+      offset: currentPage * PAGE_SIZE,
+    });
+    if (currentQuery) params.set('q', currentQuery);
+
+    const res = await fetch('/api/jobs?' + params);
+    const data = await res.json();
+    total = data.total;
+
+    loading.style.display = 'none';
+
+    // Stats bar
+    const sb = document.getElementById('stats-bar');
+    if (data.meta) {
+      sb.innerHTML = `
+        <div class="stat"><strong>${data.total.toLocaleString()}</strong><span>条职位</span></div>
+        <div class="stat"><strong style="color:var(--accent2)">${(data.meta.earliest_post || '').slice(0,10)}</strong><span>最早</span></div>
+        <div class="stat"><strong style="color:var(--accent3)">${(data.meta.latest_post || '').slice(0,10)}</strong><span>最新</span></div>
+        <div class="stat"><span>上次抓取: ${data.meta.last_scraped || '—'}</span></div>
+      `;
+    }
+
+    document.getElementById('meta').textContent = `共 ${data.total} 条`;
+
+    if (!data.messages.length) {
+      empty.style.display = 'block';
+    }
+
+    list.innerHTML = data.messages.map(m => `
+      <div class="job-card">
+        <div class="job-meta">
+          <span class="job-id">#${m.id}</span>
+          <span class="job-date">${formatDate(m.posted_at)}</span>
+          ${m.views ? `<span class="job-views">👁 ${m.views}</span>` : ''}
+        </div>
+        <div class="job-text">${highlight(m.text || '', currentQuery)}</div>
+        <a href="${m.link}" target="_blank" class="job-link">→ 在 Telegram 中查看</a>
+      </div>
+    `).join('');
+
+    // Pagination
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    document.getElementById('page-info').textContent = `第 ${currentPage + 1} / ${totalPages} 页`;
+    document.getElementById('prev-btn').disabled = currentPage === 0;
+    document.getElementById('next-btn').disabled = currentPage >= totalPages - 1;
+
+  } catch (e) {
+    loading.textContent = '加载失败: ' + e.message;
+  }
+}
+
+function changePage(delta) {
+  currentPage = Math.max(0, currentPage + delta);
+  window.scrollTo(0, 0);
+  load();
+}
+
+document.getElementById('search').addEventListener('input', (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    currentQuery = e.target.value.trim();
+    currentPage = 0;
+    load();
+  }, 300);
+});
+
+load();
+</script>
+</body>
+</html>
